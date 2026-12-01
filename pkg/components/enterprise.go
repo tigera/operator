@@ -85,12 +85,12 @@ var (
 	}
 
 	ComponentEckElasticsearch = Component{
-		Version: "8.19.24",
+		Version: "8.19.26",
 		variant: enterpriseVariant,
 	}
 
 	ComponentEckKibana = Component{
-		Version: "8.19.24",
+		Version: "8.19.26",
 		variant: enterpriseVariant,
 	}
 

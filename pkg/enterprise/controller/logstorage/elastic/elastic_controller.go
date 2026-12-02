@@ -599,6 +599,14 @@ func (r *ElasticSubController) Reconcile(ctx context.Context, request reconcile.
 	}
 
 	r.status.ReadyToMonitor()
+
+	// ECK owns the Kibana Deployment, so its health only reaches us through the Kibana CR status.
+	// Checked last so a broken Kibana does not hold back ILM, which only depends on Elasticsearch.
+	if kibanaEnabled && kibanaCR.Status.Health != cmnv1.GreenHealth {
+		r.status.SetDegraded(operatorv1.ResourceNotReady, fmt.Sprintf("Kibana is not healthy (health: %q)", kibanaCR.Status.Health), nil, reqLogger)
+		return reconcile.Result{}, nil
+	}
+
 	r.status.ClearDegraded()
 	return reconcile.Result{}, nil
 }

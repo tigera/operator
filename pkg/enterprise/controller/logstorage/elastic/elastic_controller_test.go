@@ -400,6 +400,7 @@ var _ = Describe("LogStorage controller", func() {
 				Expect(cli.Get(ctx, kbObjKey, kb)).ShouldNot(HaveOccurred())
 
 				kb.Status.AssociationStatus = cmnv1.AssociationEstablished
+				kb.Status.Health = cmnv1.GreenHealth
 				Expect(cli.Status().Update(ctx, kb)).ShouldNot(HaveOccurred())
 
 				// Create public KB secret. This is created by the secret controller in a real cluster.
@@ -436,6 +437,16 @@ var _ = Describe("LogStorage controller", func() {
 				Expect(cli.Get(ctx, esConfigMapKey, &esConfigMap)).NotTo(HaveOccurred())
 				_, ok = esConfigMap.Data["test-field"]
 				Expect(ok).To(BeFalse())
+
+				By("degrading when Kibana turns red after the association is established")
+				Expect(cli.Get(ctx, kbObjKey, kb)).ShouldNot(HaveOccurred())
+				kb.Status.Health = cmnv1.RedHealth
+				Expect(cli.Status().Update(ctx, kb)).ShouldNot(HaveOccurred())
+
+				mockStatus.On("SetDegraded", operatorv1.ResourceNotReady, `Kibana is not healthy (health: "red")`, nil, mock.Anything).Return()
+				result, err = r.Reconcile(ctx, reconcile.Request{})
+				Expect(err).ShouldNot(HaveOccurred())
+				Expect(result).Should(Equal(reconcile.Result{}))
 
 				mockStatus.AssertExpectations(GinkgoT())
 			})
@@ -515,6 +526,7 @@ var _ = Describe("LogStorage controller", func() {
 				Expect(cli.Get(ctx, kbObjKey, kb)).ShouldNot(HaveOccurred())
 
 				kb.Status.AssociationStatus = cmnv1.AssociationEstablished
+				kb.Status.Health = cmnv1.GreenHealth
 				Expect(cli.Status().Update(ctx, kb)).ShouldNot(HaveOccurred())
 
 				// Create public KB secret. This is created by the secret controller in a real cluster.
@@ -806,6 +818,7 @@ var _ = Describe("LogStorage controller", func() {
 						},
 						Status: kbv1.KibanaStatus{
 							AssociationStatus: cmnv1.AssociationEstablished,
+							DeploymentStatus:  cmnv1.DeploymentStatus{Health: cmnv1.GreenHealth},
 						},
 					},
 					&corev1.ConfigMap{
@@ -941,6 +954,7 @@ var _ = Describe("LogStorage controller", func() {
 							},
 							Status: kbv1.KibanaStatus{
 								AssociationStatus: cmnv1.AssociationEstablished,
+								DeploymentStatus:  cmnv1.DeploymentStatus{Health: cmnv1.GreenHealth},
 							},
 						},
 						&corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "tigera-pull-secret"}},
@@ -1263,6 +1277,7 @@ var _ = Describe("LogStorage controller", func() {
 				kb := &kbv1.Kibana{}
 				Expect(cli.Get(ctx, client.ObjectKey{Name: kibana.CRName, Namespace: kibana.Namespace}, kb)).ShouldNot(HaveOccurred())
 				kb.Status.AssociationStatus = cmnv1.AssociationEstablished
+				kb.Status.Health = cmnv1.GreenHealth
 				Expect(cli.Status().Update(ctx, kb)).ShouldNot(HaveOccurred())
 
 				By("setting the DeletionTimestamp on the LogStorage CR")
@@ -1410,6 +1425,7 @@ func setUpLogStorageComponents(cli client.Client, ctx context.Context, storageCl
 		case *kbv1.Kibana:
 			By("setting the Kibana status to operational so we pass the Kibana ready check")
 			x.Status.AssociationStatus = cmnv1.AssociationEstablished
+			x.Status.Health = cmnv1.GreenHealth
 			obj = x
 		}
 

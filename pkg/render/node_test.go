@@ -17,6 +17,7 @@ package render_test
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -199,6 +200,19 @@ var _ = Describe("Node rendering tests", func() {
 					Resources: []string{"virtualmachineinstances", "virtualmachines"},
 					Verbs:     []string{"get"},
 				}))
+
+				// The CNI plugin may read ClusterInformation but never write it, since flipping
+				// datastoreReady locks the cluster and the CNI token is on every node's disk.
+				Expect(cniRole.Rules).To(ContainElement(rbacv1.PolicyRule{
+					APIGroups: []string{"projectcalico.org", "crd.projectcalico.org"},
+					Resources: []string{"clusterinformations"},
+					Verbs:     []string{"get"},
+				}))
+				for _, rule := range cniRole.Rules {
+					if slices.Contains(rule.Resources, "clusterinformations") {
+						Expect(rule.Verbs).To(ConsistOf("get"))
+					}
+				}
 
 				// Check CNI configmap.
 				cniCmResource := rtest.GetResource(resources, "cni-config", "calico-system", "", "v1", "ConfigMap")

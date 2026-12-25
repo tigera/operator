@@ -47,6 +47,13 @@
       "depNameTemplate": "kubernetes/kubernetes",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^Makefile$/"],
+      "matchStrings": ["ENVOY_GATEWAY_VERSION\\s*\\??=\\s*(?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "envoyproxy/gateway",
+      "datasourceTemplate": "github-releases"
     }
   ],
   "packageRules": [
@@ -83,6 +90,20 @@
       "matchPackageNames": ["*"],
       "matchDepNames": ["*"],
       "groupName": "dependency-updates"
+    },
+    {
+      "description": "release-v1.42 only: on the other branches, whoever bumps the Envoy Gateway images still moves the chart with them",
+      "matchDepNames": ["envoyproxy/gateway"],
+      "matchBaseBranches": ["!release-v1.42"],
+      "enabled": false
+    },
+    {
+      "description": "The rendered chart is checked in, and make does not rebuild it when only the version changes",
+      "matchDepNames": ["envoyproxy/gateway"],
+      "postUpgradeTasks": {
+        "commands": ["make -B pkg/render/gatewayapi/gateway_api_resources.yaml"],
+        "fileFilters": ["pkg/render/gatewayapi/gateway_api_resources.yaml"]
+      }
     }
   ]
 }

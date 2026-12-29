@@ -124,6 +124,11 @@ ifeq ($(GIT_USE_SSH),true)
 	GIT_CONFIG_SSH ?= git config --global url."ssh://git@github.com/".insteadOf "https://github.com/";
 endif
 
+ifeq ($(LOCAL_USER_ID),0)
+  # The build image cannot create a user with uid 0.
+  EXTRA_DOCKER_ARGS += -e RUN_AS_ROOT=true
+endif
+
 ifdef SSH_AUTH_SOCK
   EXTRA_DOCKER_ARGS += -v $(SSH_AUTH_SOCK):/ssh-agent --env SSH_AUTH_SOCK=/ssh-agent
 endif

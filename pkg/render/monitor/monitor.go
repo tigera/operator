@@ -313,11 +313,20 @@ func (mc *monitorComponent) prometheusOperatorClusterRole() *rbacv1.ClusterRole 
 				"thanosrulers",
 				"thanosrulers/finalizers",
 				"thanosrulers/status",
+				// From v0.96.0 the operator writes the status of these resources by default
+				// (the StatusForConfigurationResources feature gate) and exits at startup when
+				// it cannot update it.
+				"alertmanagerconfigs/status",
 				"scrapeconfigs",
+				"scrapeconfigs/status",
 				"servicemonitors",
+				"servicemonitors/status",
 				"podmonitors",
+				"podmonitors/status",
 				"probes",
+				"probes/status",
 				"prometheusrules",
+				"prometheusrules/status",
 			},
 			Verbs: []string{"*"},
 		},

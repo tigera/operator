@@ -25,6 +25,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/openshift/library-go/pkg/crypto"
 	"github.com/stretchr/testify/mock"
 
 	appsv1 "k8s.io/api/apps/v1"
@@ -323,6 +324,37 @@ var _ = Describe("Manager controller tests", func() {
 			// Check that the internal secret was copied over to the manager namespace
 			internalSecret := &corev1.Secret{}
 			Expect(c.Get(ctx, types.NamespacedName{Name: render.ManagerInternalTLSSecretName, Namespace: render.ManagerNamespace}, internalSecret)).ShouldNot(HaveOccurred())
+		})
+
+		It("should accept a user supplied manager TLS cert that is only valid for server auth", func() {
+			// Public CAs no longer issue certificates with the ClientAuth extended key usage.
+			userSecret, err := rsecret.CreateTLSSecret(
+				test.MakeTestCA("public-ca"), render.ManagerTLSSecretName, common.OperatorNamespace(), corev1.TLSPrivateKeyKey, corev1.TLSCertKey,
+				tigeratls.DefaultCertificateDuration, []crypto.CertificateExtensionFunc{tigeratls.SetServerAuth}, "manager.example.com")
+			Expect(err).ShouldNot(HaveOccurred())
+			cert, err := certificatemanagement.ParseCertificate(userSecret.Data[corev1.TLSCertKey])
+			Expect(err).ShouldNot(HaveOccurred())
+			Expect(cert.ExtKeyUsage).NotTo(ContainElement(x509.ExtKeyUsageClientAuth))
+			Expect(c.Create(ctx, userSecret)).NotTo(HaveOccurred())
+
+			_, err = r.Reconcile(ctx, reconcile.Request{})
+			Expect(err).ShouldNot(HaveOccurred())
+
+			secret := &corev1.Secret{}
+			Expect(c.Get(ctx, types.NamespacedName{Name: render.ManagerTLSSecretName, Namespace: render.ManagerNamespace}, secret)).ShouldNot(HaveOccurred())
+			Expect(secret.Data).To(Equal(userSecret.Data))
+		})
+
+		It("should reject a user supplied internal manager TLS cert that is only valid for server auth", func() {
+			// Voltron presents this certificate as a client for mTLS, so ClientAuth stays mandatory.
+			userSecret, err := rsecret.CreateTLSSecret(
+				test.MakeTestCA("public-ca"), render.ManagerInternalTLSSecretName, "default", corev1.TLSPrivateKeyKey, corev1.TLSCertKey,
+				tigeratls.DefaultCertificateDuration, []crypto.CertificateExtensionFunc{tigeratls.SetServerAuth}, "manager.example.com")
+			Expect(err).ShouldNot(HaveOccurred())
+			Expect(c.Create(ctx, userSecret)).NotTo(HaveOccurred())
+
+			_, err = certificateManager.GetKeyPair(c, render.ManagerInternalTLSSecretName, "default", nil)
+			Expect(certificatemanager.IsCertExtKeyUsageError(err)).To(BeTrue())
 		})
 
 		It("should create a manager TLS cert secret if not provided and add an OwnerReference to it", func() {

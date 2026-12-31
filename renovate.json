@@ -19,11 +19,15 @@
   "postUpdateOptions": ["gomodTidy"],
   "customManagers": [
     {
+      "description": "Only Go versions that calico/go-build ships: its GOTOOLCHAIN=local fails on a go.mod that asks for a newer Go",
       "customType": "regex",
       "managerFilePatterns": ["/^go\\.mod$/", "/^api\\/go\\.mod$/"],
       "matchStrings": ["\\ngo (?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "golang",
-      "datasourceTemplate": "golang-version"
+      "packageNameTemplate": "calico/go-build",
+      "datasourceTemplate": "docker",
+      "extractVersionTemplate": "^(?<version>\\d+\\.\\d+\\.\\d+)-llvm[\\d.]+-k8s[\\d.]+$",
+      "versioningTemplate": "semver"
     },
     {
       "customType": "regex",
@@ -34,19 +38,15 @@
       "versioningTemplate": "regex:^(?<compatibility>ubi\\d+)-(?<patch>\\d+)$"
     },
     {
+      "description": "GO_VERSION, K8S_VERSION and LLVM_VERSION name one calico/go-build image, so they move together, and only to a published image on the branch's Go and Kubernetes minors. The Makefile comments between them are part of the match: reword them here too",
       "customType": "regex",
       "managerFilePatterns": ["/^Makefile$/"],
-      "matchStrings": ["GO_VERSION\\s*\\??=\\s*(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
-      "depNameTemplate": "golang",
-      "datasourceTemplate": "golang-version"
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": ["/^Makefile$/"],
-      "matchStrings": ["K8S_VERSION\\s*\\??=\\s*v(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
-      "depNameTemplate": "kubernetes/kubernetes",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.*)$"
+      "matchStrings": ["\\nGO_VERSION\\?=(?<go>[\\d.]+)\\n# Version of Kubernetes to use for dependencies, tests, and kubectl\\.\\nK8S_VERSION\\?=v(?<k8s>[\\d.]+)\\n# The version of LLVM to use for the go-build image\\.\\nLLVM_VERSION\\?=(?<llvm>[\\d.]+)\\n"],
+      "depNameTemplate": "calico/go-build",
+      "currentValueTemplate": "{{{go}}}-llvm{{{llvm}}}-k8s{{{k8s}}}",
+      "autoReplaceStringTemplate": "\nGO_VERSION?={{{replace '-llvm.*' '' newValue}}}\n# Version of Kubernetes to use for dependencies, tests, and kubectl.\nK8S_VERSION?=v{{{replace '.*-k8s' '' newValue}}}\n# The version of LLVM to use for the go-build image.\nLLVM_VERSION?={{{replace '.*-llvm|-k8s.*' '' newValue}}}\n",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-llvm(?<revision>\\d+)\\.\\d+\\.\\d+-k8s(?<compatibility>\\d+\\.\\d+)\\.(?<build>\\d+)$"
     },
     {
       "customType": "regex",

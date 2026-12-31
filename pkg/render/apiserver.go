@@ -412,7 +412,7 @@ func (c *apiServerComponent) Objects() ([]client.Object, []client.Object) {
 		// Include the aggregation API server objects.
 		globalObjects = append(globalObjects, aggregationAPIServerObjects...)
 
-		// Never queued for deletion: a running API server keeps the ConfigMap watch after the
+		// Not queued for deletion here: a running API server keeps the ConfigMap watch after the
 		// policy that needed it is gone, so revoking access would take it down again.
 		if c.cfg.ConfigMapParamsAccess {
 			globalObjects = append(globalObjects, c.configMapParamsClusterRole(), c.configMapParamsClusterRoleBinding())
@@ -420,6 +420,9 @@ func (c *apiServerComponent) Objects() ([]client.Object, []client.Object) {
 	} else {
 		// If we're not running an aggregation API server, we need to delete the objects that are only needed for it.
 		objsToDelete = append(objsToDelete, aggregationAPIServerObjects...)
+
+		// The service account can outlive the aggregation API server, so don't leave it with cluster-wide ConfigMap access.
+		objsToDelete = append(objsToDelete, c.configMapParamsClusterRole(), c.configMapParamsClusterRoleBinding())
 	}
 
 	// Explicitly delete any renamed/deprecated objects.
